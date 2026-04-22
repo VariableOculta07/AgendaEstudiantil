@@ -1,0 +1,70 @@
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+
+class DatabaseHelper {
+  static final DatabaseHelper instance = DatabaseHelper._init();
+  static Database? _database;
+
+  DatabaseHelper._init();
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    _database = await _initDB('agenda_estudiante.db');
+    return _database!;
+  }
+
+  Future<Database> _initDB(String filePath) async {
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, filePath);
+    return await openDatabase(path, version: 1, onCreate: _createDB);
+  }
+
+  Future _createDB(Database db, int version) async {
+    await db.execute('''CREATE TABLE usuarios (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, password TEXT NOT NULL)''');
+    await db.execute('''CREATE TABLE materias (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, icono TEXT, usuario_id INTEGER)''');
+    await db.execute('''CREATE TABLE paginas (id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, contenido TEXT, fecha TEXT, materia_id INTEGER)''');
+    await db.execute('''CREATE TABLE tareas (id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, hora TEXT, fecha TEXT, descripcion TEXT, prioridad TEXT, tipo TEXT, realizada INTEGER DEFAULT 0)''');
+    await db.execute('''CREATE TABLE horario (id INTEGER PRIMARY KEY AUTOINCREMENT, rango_hora TEXT, lunes TEXT, martes TEXT, miercoles TEXT, jueves TEXT, viernes TEXT)''');
+    
+    await db.insert('usuarios', {'username': 'joel', 'password': '123'});
+  }
+
+  // --- FUNCIONES PARA USUARIOS ---
+  Future<int> insertarUsuario(Map<String, dynamic> row) async {
+    Database db = await instance.database;
+    return await db.insert('usuarios', row);
+  }
+
+  Future<Map<String, dynamic>?> validarLogin(String user, String pass) async {
+    Database db = await instance.database;
+    List<Map<String, dynamic>> res = await db.query('usuarios', where: 'username = ? AND password = ?', whereArgs: [user, pass]);
+    return res.isNotEmpty ? res.first : null;
+  }
+
+  // --- FUNCIONES PARA MATERIAS (LIBRETAS) ---
+  Future<int> insertarMateria(String nombre, String icono) async {
+    Database db = await instance.database;
+    return await db.insert('materias', {'nombre': nombre, 'icono': icono});
+  }
+
+  Future<List<Map<String, dynamic>>> obtenerMaterias() async {
+    Database db = await instance.database;
+    return await db.query('materias');
+  }
+
+  // --- FUNCIONES PARA TAREAS (NOTAS REALIZADAS) ---
+  Future<int> insertarTarea(Map<String, dynamic> row) async {
+    Database db = await instance.database;
+    return await db.insert('tareas', row);
+  }
+
+  Future<List<Map<String, dynamic>>> obtenerTareas() async {
+    Database db = await instance.database;
+    return await db.query('tareas', orderBy: 'fecha ASC');
+  }
+
+  Future<int> actualizarEstadoTarea(int id, int realizada) async {
+    Database db = await instance.database;
+    return await db.update('tareas', {'realizada': realizada}, where: 'id = ?', whereArgs: [id]);
+  }
+}
