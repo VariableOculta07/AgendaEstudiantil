@@ -1,0 +1,788 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'dart:convert'; // Para convertir la lista a String (JSON)
+// IMPORTANTE: Asegúrate de que el archivo se llame así en tu carpeta
+import 'package:flutter_application_1/screens/editor_pagina_screen.dart'; 
+
+class AgendaPage extends StatefulWidget {
+  const AgendaPage({super.key});
+
+  @override
+  State<AgendaPage> createState() => _AgendaPageState();
+}
+
+class _AgendaPageState extends State<AgendaPage> {
+  // --- CONTROL DE VISTA ---
+  bool mostrarHorario = false;
+  bool _switchFrases = true; // Control para el switch de ajustes
+
+  // --- DATOS DEL HORARIO (Estructura de Tabla) ---
+  List<Map<String, String>> horarioClases = [
+    {"hora": "07:00 AM - 08:00 AM", "L": "", "M": "", "X": "", "J": "", "V": ""},
+    {"hora": "08:00 AM - 09:00 AM", "L": "", "M": "", "X": "", "J": "", "V": ""},
+  ];
+
+  // --- DATOS DE TAREAS Y LIBRETAS ---
+  List<Map<String, String>> tareas = [
+    {
+      "titulo": "Chichara para ponzo",
+      "fecha": "03 Mar",
+      "hora": "12:59 pm",
+      "descripcion": "Ejemplo de descripción inicial",
+      "prioridad": "Baja",
+      "tipo": "Tarea"
+    },
+  ];
+
+  // --- NUEVA LISTA PARA NOTAS REALIZADAS ---
+  List<Map<String, String>> tareasRealizadas = [];
+
+  List<Map<String, String>> materias = [
+    {"nombre": "ING. DE SOFTWARE", "fecha": "01 Feb"},
+    {"nombre": "ADM DE DATOS", "fecha": "05 Feb"},
+    {"nombre": "REDES", "fecha": "10 Feb"},
+  ];
+
+  // --- LÓGICA PARA VER NOTAS REALIZADAS (VENTANA FLOTANTE) ---
+  void _verNotasRealizadas() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => Container(
+          padding: const EdgeInsets.all(20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40, height: 5, 
+                decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10)),
+                margin: const EdgeInsets.only(bottom: 15),
+              ),
+              const Text("NOTAS CONCLUIDAS", 
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green)),
+              const SizedBox(height: 10),
+              Expanded(
+                child: tareasRealizadas.isEmpty 
+                ? const Center(child: Text("No tienes notas concluidas."))
+                : ListView.builder(
+                    itemCount: tareasRealizadas.length,
+                    itemBuilder: (context, index) => ListTile(
+                      leading: IconButton(
+                        // BOTÓN PARA REGRESAR A PENDIENTES
+                        icon: const Icon(Icons.settings_backup_restore, color: Colors.green),
+                        onPressed: () {
+                          setState(() {
+                            tareas.add(tareasRealizadas[index]);
+                            tareasRealizadas.removeAt(index);
+                          });
+                          setModalState(() {});
+                        },
+                      ),
+                      title: Text(tareasRealizadas[index]['titulo']!, 
+                        style: const TextStyle(decoration: TextDecoration.lineThrough, color: Colors.grey)),
+                      subtitle: Text("Terminado el ${DateFormat('dd/MM').format(DateTime.now())}"),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                        onPressed: () {
+                          setState(() => tareasRealizadas.removeAt(index));
+                          setModalState(() {});
+                        },
+                      ),
+                    ),
+                  ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- LÓGICA DE MARCAR COMO REALIZADA ---
+  void _marcarComoRealizada(int index) {
+    setState(() {
+      tareasRealizadas.add(tareas[index]);
+      tareas.removeAt(index);
+    });
+  }
+
+  // --- LÓGICA DE AJUSTES (DISEÑO FLOTANTE) ---
+  void _abrirAjustes() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Dialog(
+              backgroundColor: const Color(0xFFF7F2E9), // Fondo crema
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+              child: Padding(
+                padding: const EdgeInsets.all(15),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.close, color: Colors.black),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                    const Text(
+                      "configuración",
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 20),
+                    _buildOpcionAjustes(
+                      icon: Icons.person_outline,
+                      text: "Editar mi perfil",
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 15),
+                    ),
+                    _buildOpcionAjustes(
+                      icon: Icons.notifications_none_outlined,
+                      text: "Frases motivacionales",
+                      trailing: Switch(
+                        value: _switchFrases,
+                        activeColor: Colors.green,
+                        onChanged: (value) {
+                          setDialogState(() => _switchFrases = value);
+                        },
+                      ),
+                    ),
+                    _buildOpcionAjustes(
+                      icon: Icons.logout_outlined,
+                      text: "Cerrar sesión",
+                      color: Colors.red,
+                      onTap: () {
+                        Navigator.pop(context); // Cierra modal
+                        Navigator.pop(context); // Regresa al Login
+                      },
+                      trailing: const SizedBox(),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // Widget auxiliar para las filas de ajustes (Tarjetas Blancas)
+  Widget _buildOpcionAjustes({
+    required IconData icon,
+    required String text,
+    required Widget trailing,
+    Color color = Colors.black,
+    VoidCallback? onTap,
+  }) {
+    return Card(
+      color: Colors.white,
+      elevation: 1,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      child: ListTile(
+        onTap: onTap,
+        dense: true,
+        leading: Icon(icon, color: color, size: 22),
+        title: Text(
+          text,
+          style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold),
+        ),
+        trailing: trailing,
+      ),
+    );
+  }
+
+  // --- LÓGICA DE DETALLE DE TAREA ---
+  void _verDetalleTarea(Map<String, String> tarea) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(25),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(tarea['titulo']!.toUpperCase(),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7E57C2))),
+                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+              ],
+            ),
+            const Divider(),
+            Row(
+              children: [
+                const Icon(Icons.calendar_month, size: 18, color: Colors.grey),
+                Text(" ${tarea['fecha']}      "),
+                const Icon(Icons.access_time, size: 18, color: Colors.grey),
+                Text(" ${tarea['hora']}"),
+              ],
+            ),
+            const SizedBox(height: 15),
+            const Text("Descripción:", style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(tarea['descripcion'] ?? "Sin descripción", style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 20),
+            Center(
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4FC3F7)),
+                onPressed: () => Navigator.pop(context),
+                child: const Text("Cerrar", style: TextStyle(color: Colors.white)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- LÓGICA DEL HORARIO (RELOJ Y EDICIÓN) ---
+  Future<void> _seleccionarRangoHora(int index) async {
+    TimeOfDay? inicio = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+      helpText: "HORA DE INICIO",
+    );
+
+    if (inicio != null) {
+      TimeOfDay? fin = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(hour: inicio.hour + 1, minute: inicio.minute),
+        helpText: "HORA DE FIN",
+      );
+
+      if (fin != null) {
+        setState(() {
+          horarioClases[index]['hora'] = "${inicio.format(context)} - ${fin.format(context)}";
+        });
+      }
+    }
+  }
+
+  void _editarMateriaCelda(int fila, String dia) {
+    TextEditingController controller = TextEditingController(text: horarioClases[fila][dia]);
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text("Asignar Materia"),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: "Nombre de la materia"),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancelar")),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4FC3F7)),
+            onPressed: () {
+              setState(() => horarioClases[fila][dia] = controller.text.toUpperCase());
+              Navigator.pop(context);
+            },
+            child: const Text("Guardar", style: TextStyle(color: Colors.white)),
+          )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCeldaTabla(String texto, {Color? color, VoidCallback? onTap, bool esHeader = false}) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 50,
+          decoration: BoxDecoration(
+            color: color ?? Colors.white,
+            border: Border.all(color: Colors.grey.shade300, width: 0.5),
+          ),
+          child: Center(
+            child: Text(
+              texto,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: esHeader ? 10 : 8,
+                fontWeight: esHeader ? FontWeight.bold : FontWeight.normal,
+                color: esHeader ? Colors.blue.shade900 : Colors.black87,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- LÓGICA DE TAREAS Y FORMULARIOS ---
+  void _mostrarFormularioTarea({int? index}) {
+    bool esEdicion = index != null;
+    TextEditingController tituloController = TextEditingController(text: esEdicion ? tareas[index]['titulo'] : "");
+    TextEditingController descController = TextEditingController(text: esEdicion ? tareas[index]['descripcion'] : "");
+    String tipoSeleccionado = esEdicion ? tareas[index]['tipo']! : "Nota";
+    String prioridadSeleccionada = esEdicion ? tareas[index]['prioridad']! : "Baja";
+    
+    String fechaStr = esEdicion ? tareas[index]['fecha']! : DateFormat('dd MMM').format(DateTime.now());
+    String horaStr = esEdicion ? tareas[index]['hora']! : DateFormat.jm().format(DateTime.now());
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => Container(
+          decoration: const BoxDecoration(color: Color(0xFFF5F1EB), borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20, top: 20, left: 20, right: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(esEdicion ? "Editar Entrada" : "Nueva Entrada", style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              TextField(controller: tituloController, decoration: const InputDecoration(hintText: "Título", filled: true, fillColor: Colors.white)),
+              const SizedBox(height: 15),
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () async {
+                        DateTime? picked = await showDatePicker(context: context, initialDate: DateTime.now(), firstDate: DateTime(2025), lastDate: DateTime(2030));
+                        if (picked != null) setModalState(() => fechaStr = DateFormat('dd MMM').format(picked));
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade400)),
+                        child: Row(children: [const Icon(Icons.calendar_today, size: 16), const SizedBox(width: 8), Text(fechaStr)]),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () async {
+                        TimeOfDay? picked = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+                        if (picked != null) setModalState(() => horaStr = picked.format(context));
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade400)),
+                        child: Row(children: [const Icon(Icons.access_time, size: 16), const SizedBox(width: 8), Text(horaStr)]),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 15),
+              Row(children: [
+                Expanded(child: _buildDropdown("Tipo:", ["Nota", "Tarea", "Idea"], tipoSeleccionado, (val) => setModalState(() => tipoSeleccionado = val!))),
+                const SizedBox(width: 10),
+                Expanded(child: _buildDropdown("Prioridad:", ["Baja", "Media", "Alta"], prioridadSeleccionada, (val) => setModalState(() => prioridadSeleccionada = val!), explicacionPrioridad: true)),
+              ]),
+              const SizedBox(height: 15),
+              TextField(controller: descController, maxLines: 2, decoration: const InputDecoration(hintText: "Descripción", filled: true, fillColor: Colors.white)),
+              const SizedBox(height: 20),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text("Cancelar")),
+                ElevatedButton(
+                  onPressed: () {
+                    if (tituloController.text.isNotEmpty) {
+                      setState(() {
+                        Map<String, String> data = {
+                          "titulo": tituloController.text, "fecha": fechaStr,
+                          "hora": horaStr, "descripcion": descController.text,
+                          "prioridad": prioridadSeleccionada, "tipo": tipoSeleccionado,
+                        };
+                        if (esEdicion) tareas[index] = data; else tareas.add(data);
+                      });
+                      Navigator.pop(context);
+                    }
+                  }, 
+                  child: const Text("Aceptar")
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _mostrarFormularioMateria() {
+    TextEditingController controller = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: controller, decoration: const InputDecoration(hintText: "Nombre de materia")),
+          const SizedBox(height: 10),
+          ElevatedButton(onPressed: () {
+            if (controller.text.isNotEmpty) {
+              setState(() => materias.add({"nombre": controller.text.toUpperCase(), "fecha": DateFormat('dd MMM').format(DateTime.now())}));
+              Navigator.pop(context);
+            }
+          }, child: const Text("Agregar"))
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity, padding: const EdgeInsets.all(20),
+              decoration: const BoxDecoration(color: Color(0xFF4FC3F7), borderRadius: BorderRadius.vertical(bottom: Radius.circular(30))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  const Text("9:30"), 
+                  IconButton(
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: _abrirAjustes, // ABRE EL MENÚ DE AJUSTES
+                  )
+                ]),
+                const Text("¡HOLA, JOEL!", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
+                const Text("MI AGENDA", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
+              ]),
+            ),
+            Expanded(
+              flex: 3,
+              child: Column(children: [
+                const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text("\"Sigue así, lo estás haciendo muy bien\"")),
+                
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(children: [
+                    // APARTADO PENDIENTES
+                    CircleAvatar(backgroundColor: Colors.black, radius: 12, child: Text("${tareas.length}".padLeft(2, '0'), style: const TextStyle(color: Colors.white, fontSize: 12))),
+                    const SizedBox(width: 8),
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5), decoration: BoxDecoration(color: const Color(0xFF7E57C2), borderRadius: BorderRadius.circular(20)), child: const Text("Pendientes", style: TextStyle(color: Colors.white))),
+                    
+                    const SizedBox(width: 12),
+
+                    // APARTADO REALIZADAS (CLICKEABLE)
+                    GestureDetector(
+                      onTap: _verNotasRealizadas,
+                      child: Row(
+                        children: [
+                          CircleAvatar(backgroundColor: Colors.green, radius: 12, child: Text("${tareasRealizadas.length}".padLeft(2, '0'), style: const TextStyle(color: Colors.white, fontSize: 12))),
+                          const SizedBox(width: 8),
+                          Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5), decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(20)), child: const Text("Realizadas", style: TextStyle(color: Colors.white))),
+                        ],
+                      ),
+                    ),
+                    
+                    const Spacer(),
+                    IconButton(icon: const Icon(Icons.add_box_outlined, size: 30), onPressed: () => _mostrarFormularioTarea()),
+                  ]),
+                ),
+                Expanded(child: ListView.builder(itemCount: tareas.length, itemBuilder: (context, index) => InkWell(onTap: () => _verDetalleTarea(tareas[index]), child: _buildItemTarea(tareas[index], index)))),
+              ]),
+            ),
+            const Divider(thickness: 2, color: Colors.black, indent: 20, endIndent: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                _tabBtn("LIBRETAS", !mostrarHorario, () => setState(() => mostrarHorario = false)),
+                const SizedBox(width: 10),
+                _tabBtn("HORARIO", mostrarHorario, () => setState(() => mostrarHorario = true)),
+              ]),
+            ),
+            Expanded(
+              flex: 2,
+              child: mostrarHorario ? _seccionHorarioTabla() : _seccionLibretas(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _seccionHorarioTabla() {
+    return Padding(
+      padding: const EdgeInsets.all(10.0),
+      child: Column(
+        children: [
+          Row(children: [
+            _buildCeldaTabla("HORA", color: Colors.blue.shade50, esHeader: true),
+            _buildCeldaTabla("LUN", color: Colors.blue.shade50, esHeader: true),
+            _buildCeldaTabla("MAR", color: Colors.blue.shade50, esHeader: true),
+            _buildCeldaTabla("MIE", color: Colors.blue.shade50, esHeader: true),
+            _buildCeldaTabla("JUE", color: Colors.blue.shade50, esHeader: true),
+            _buildCeldaTabla("VIE", color: Colors.blue.shade50, esHeader: true),
+            const SizedBox(width: 40), 
+          ]),
+          Expanded(
+            child: ListView.builder(
+              itemCount: horarioClases.length,
+              itemBuilder: (context, index) => Row(children: [
+                _buildCeldaTabla(horarioClases[index]['hora']!, color: Colors.grey.shade100, onTap: () => _seleccionarRangoHora(index)),
+                _buildCeldaTabla(horarioClases[index]['L']!, onTap: () => _editarMateriaCelda(index, 'L')),
+                _buildCeldaTabla(horarioClases[index]['M']!, onTap: () => _editarMateriaCelda(index, 'M')),
+                _buildCeldaTabla(horarioClases[index]['X']!, onTap: () => _editarMateriaCelda(index, 'X')),
+                _buildCeldaTabla(horarioClases[index]['J']!, onTap: () => _editarMateriaCelda(index, 'J')),
+                _buildCeldaTabla(horarioClases[index]['V']!, onTap: () => _editarMateriaCelda(index, 'V')),
+                SizedBox(
+                  width: 40,
+                  child: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                    onPressed: () => setState(() => horarioClases.removeAt(index)),
+                  ),
+                )
+              ]),
+            ),
+          ),
+          IconButton(onPressed: () => setState(() => horarioClases.add({"hora": "00:00 - 00:00", "L":"", "M":"", "X":"", "J":"", "V":""})), icon: const Icon(Icons.add_circle, size: 30, color: Colors.blue)),
+        ],
+      ),
+    );
+  }
+
+  Widget _seccionLibretas() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(children: [
+            const Text("Mis Libretas", style: TextStyle(fontWeight: FontWeight.bold)),
+            const Spacer(),
+            IconButton(icon: const Icon(Icons.add_box_outlined), onPressed: _mostrarFormularioMateria),
+          ]),
+        ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: materias.length, 
+            itemBuilder: (context, index) => InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => LibretaDetallePage(nombreMateria: materias[index]['nombre']!),
+                  ),
+                );
+              },
+              child: _buildItemMateria(materias[index], index),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tabBtn(String txt, bool active, VoidCallback tap) {
+    return ElevatedButton(
+      onPressed: tap,
+      style: ElevatedButton.styleFrom(backgroundColor: active ? Colors.blue : Colors.grey.shade200),
+      child: Text(txt, style: TextStyle(color: active ? Colors.white : Colors.black)),
+    );
+  }
+
+  Widget _buildDropdown(String label, List<String> items, String selected, Function(String?) onChanged, {bool explicacionPrioridad = false}) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label),
+      DropdownButtonFormField<String>(
+        value: selected, items: items.map((e) {
+          String t = e;
+          if (explicacionPrioridad) {
+            if (e == "Alta") t = "Alta (Rojo)";
+            if (e == "Media") t = "Media (Naranja)";
+            if (e == "Baja") t = "Baja (Verde)";
+          }
+          return DropdownMenuItem(value: e, child: Text(t, style: const TextStyle(fontSize: 13)));
+        }).toList(),
+        onChanged: onChanged, decoration: const InputDecoration(filled: true, fillColor: Colors.white),
+      ),
+    ]);
+  }
+
+  // --- ITEM DE TAREA CON PALOMITA MEJORADA ---
+  Widget _buildItemTarea(Map<String, String> tarea, int index) {
+    Color cp; switch (tarea['prioridad']) { case 'Alta': cp = Colors.red; break; case 'Media': cp = Colors.orange; break; default: cp = Colors.green; }
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 5), padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: const Color(0xFFE8EAF6), borderRadius: BorderRadius.circular(15), border: Border(left: BorderSide(color: cp, width: 5))),
+      child: Row(children: [
+        // CÍRCULO TIPO CHECKBOX MÁS LIMPIO
+        InkWell(
+          onTap: () => _marcarComoRealizada(index),
+          child: Container(
+            margin: const EdgeInsets.only(left: 5, right: 10),
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.blueAccent, width: 2)),
+            child: const Icon(Icons.circle, size: 14, color: Colors.transparent), // Espacio para el check
+          ),
+        ),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tarea['titulo']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text("${tarea['hora']} | ${tarea['tipo']}", style: const TextStyle(fontSize: 11)),
+        ])),
+        IconButton(icon: const Icon(Icons.edit_note, color: Colors.grey), onPressed: () => _mostrarFormularioTarea(index: index)),
+        IconButton(icon: const Icon(Icons.delete_outline, color: Colors.grey), onPressed: () => setState(() => tareas.removeAt(index))),
+      ]),
+    );
+  }
+
+  Widget _buildItemMateria(Map<String, String> materia, int index) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 5), padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: const Color(0xFFE1F5FE), borderRadius: BorderRadius.circular(15)),
+      child: Row(children: [
+        const Icon(Icons.book_outlined, color: Color(0xFF0288D1)), const SizedBox(width: 12),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(materia['nombre']!, style: const TextStyle(fontWeight: FontWeight.bold)), Text("Creado: ${materia['fecha']}", style: const TextStyle(fontSize: 11))]),
+        const Spacer(), IconButton(icon: const Icon(Icons.delete_outline, color: Colors.grey), onPressed: () => setState(() => materias.removeAt(index))),
+      ]),
+    );
+  }
+}
+
+// --- PÁGINA: DETALLE DE LIBRETA ---
+class LibretaDetallePage extends StatefulWidget {
+  final String nombreMateria;
+  const LibretaDetallePage({super.key, required this.nombreMateria});
+
+  @override
+  State<LibretaDetallePage> createState() => _LibretaDetallePageState();
+}
+
+class _LibretaDetallePageState extends State<LibretaDetallePage> {
+  // Lista de páginas. El 'contenido' será un String (JSON)
+  List<Map<String, dynamic>> paginas = [];
+
+  void _crearNuevaPagina() {
+    TextEditingController controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Nueva Página"),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: "Título del tema"),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancelar")),
+          ElevatedButton(
+            onPressed: () {
+              if (controller.text.isNotEmpty) {
+                setState(() {
+                  paginas.add({
+                    "titulo": controller.text,
+                    "fecha": DateFormat('dd/MM/yyyy').format(DateTime.now()),
+                    "contenido": "", // Inicializamos el contenido vacío (Texto o JSON)
+                  });
+                });
+                Navigator.pop(context);
+              }
+            }, 
+            child: const Text("Crear")
+          )
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F1EB),
+      appBar: AppBar(
+        title: Text(widget.nombreMateria),
+        backgroundColor: const Color(0xFF4FC3F7),
+      ),
+      body: paginas.isEmpty 
+        ? const Center(child: Text("Aún no tienes páginas."))
+        : ReorderableListView.builder(
+            padding: const EdgeInsets.all(15),
+            itemCount: paginas.length,
+            onReorder: (oldIndex, newIndex) {
+              setState(() {
+                if (newIndex > oldIndex) {
+                  newIndex -= 1;
+                }
+                final item = paginas.removeAt(oldIndex);
+                paginas.insert(newIndex, item);
+              });
+            },
+            itemBuilder: (context, index) {
+              String vistaPrevia = _obtenerVistaPreviaTexto(paginas[index]['contenido']);
+
+              return Card(
+                key: ValueKey("pag_$index"),
+                elevation: 2,
+                margin: const EdgeInsets.only(bottom: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                child: ListTile(
+                  leading: const Icon(Icons.description, color: Colors.orange),
+                  title: Text(paginas[index]['titulo']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text("Creado: ${paginas[index]['fecha']}\nPreview: $vistaPrevia", style: const TextStyle(fontSize: 12)),
+                  trailing: const Icon(Icons.drag_handle, size: 20, color: Colors.grey),
+                  
+                  onTap: () async {
+                    final resultado = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => EditorPaginaPage(
+                          tituloPagina: paginas[index]['titulo']!,
+                          contenidoInitial: paginas[index]['contenido'] ?? "",
+                        ),
+                      ),
+                    );
+
+                    if (resultado != null) {
+                      setState(() {
+                        paginas[index]['contenido'] = resultado;
+                      });
+                    }
+                  },
+                ),
+              );
+            },
+          ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _crearNuevaPagina,
+        backgroundColor: const Color(0xFF4FC3F7),
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  String _obtenerVistaPreviaTexto(String? contenidoJson) {
+    if (contenidoJson == null || contenidoJson.isEmpty) return "Sin contenido";
+    
+    try {
+      final List<dynamic> datos = jsonDecode(contenidoJson);
+      var primerTexto = datos.firstWhere((item) => item["tipo"] == "texto", orElse: () => null);
+      
+      if (primerTexto != null) {
+        String textoCompleto = primerTexto["valor"];
+        if (textoCompleto.length > 30) {
+          return "${textoCompleto.substring(0, 30)}...";
+        }
+        return textoCompleto;
+      }
+      return "Sola imagen";
+    } catch (e) {
+      if (contenidoJson.length > 30) {
+        return "${contenidoJson.substring(0, 30)}...";
+      }
+      return contenidoJson;
+    }
+  }
+}
